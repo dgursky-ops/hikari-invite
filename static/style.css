@@ -48,11 +48,18 @@ a { color: inherit; }
   --es: 1; --ey: 0px; --ff: 1; --fb: 0; --flap: 0deg; --ls: .45; --ly: 0px; --lo: 0;
 }
 .part { position: absolute; inset: 0; }
-/* the back of the envelope has its own landscape box; the flip hides the change of shape */
+/* Every piece of the envelope carries the same 3D transform, so they turn as one object while the letter slides between them.
+   The back has its own landscape box; the flip hides the change of shape. */
 .back { inset: auto; left: 50%; top: 50%; width: var(--ew, 60vw); height: var(--eh, 38vw);
   margin: calc(var(--eh, 38vw) / -2) 0 0 calc(var(--ew, 60vw) / -2);
-  transform: translateY(var(--ey)) scaleX(var(--fb)); }
-.e-front { transform: translateY(var(--ey)) scale(var(--es)) scaleX(var(--ff)); z-index: 6; }
+  transform: var(--back, none); opacity: var(--bv, 0); will-change: transform, opacity; } /* faded, not hidden, so it is drawn before it is needed */
+.stage.away .part { display: none; }
+.stage.away .letter { will-change: auto; }
+.e-front { transform: var(--front, none); visibility: var(--fv, visible); z-index: 6; will-change: transform; }
+/* the side turning away from the light darkens */
+.e-front::after, .e-pocket::after, .flap::after { content: ""; position: absolute; inset: 0; background: #1c0205; opacity: var(--dim, 0); pointer-events: none; }
+.e-pocket::after { clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%); }
+.flap::after { opacity: var(--fdim, 0); }
 
 /* front of the envelope: the address side */
 .e-front {
@@ -86,12 +93,12 @@ a { color: inherit; }
 .pk-l { background: var(--env-side); clip-path: polygon(0 0, 52% 56%, 0 100%); }
 .pk-r { background: var(--env-side); clip-path: polygon(100% 0, 48% 56%, 100% 100%); }
 .pk-b { background: var(--env-low); clip-path: polygon(0 100%, 50% 46%, 100% 100%); }
-.e-flapwrap { z-index: 5; perspective: 2400px; }
+.e-flapwrap { z-index: 5; }
 .e-flapwrap.open { z-index: 1; }
 .flap {
   position: absolute; inset: 0; background: var(--accent);
   clip-path: polygon(0 0, 100% 0, 50% 58%);
-  transform-origin: 50% 0; transform: rotateX(var(--flap));
+  transform-origin: 50% 0; transform: perspective(1500px) rotateX(var(--flap));
 }
 .e-flapwrap.open .flap { background: var(--flap-in); }
 
@@ -99,17 +106,16 @@ a { color: inherit; }
   z-index: 7; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: none;
 }
 .e-seal.live { pointer-events: auto; }
-.e-seal span {
-  position: absolute; left: 50%; top: 57%; width: 15%; aspect-ratio: 1; translate: -50% -50%;
-  border-radius: 50%; background: var(--bg); display: grid; place-items: center;
-  transform: translateY(var(--sy, 0px)) scale(var(--ss, 1)) rotate(var(--sr, 0deg)); opacity: var(--so, 1);
-  transition: background-color .2s;
-}
-.e-seal span img { width: 46%; height: auto; }
-.e-seal.live:hover span { background: #fff; }
+.wax { position: absolute; left: 50%; top: 57%; width: max(15%, 58px); aspect-ratio: 1; translate: -50% -50%; }
+.wax i { position: absolute; inset: 0; border-radius: 50%; background: var(--bg); display: grid; place-items: center; transition: background-color .2s; will-change: transform; }
+.wax img { width: 46%; height: auto; }
+/* the seal breaks along a ragged line */
+.wl { clip-path: polygon(0 0, 54% 0, 47% 18%, 55% 34%, 45% 52%, 54% 70%, 46% 86%, 51% 100%, 0 100%); transform: var(--wl, none); opacity: var(--so, 1); }
+.wr { clip-path: polygon(54% 0, 100% 0, 100% 100%, 51% 100%, 46% 86%, 54% 70%, 45% 52%, 55% 34%, 47% 18%); transform: var(--wr, none); opacity: var(--so, 1); }
+.e-seal.live:hover .wax i { background: #fff; }
 /* while the envelope waits, the seal breathes */
-.e-seal.rest span { animation: breathe 1.6s ease-in-out infinite; }
-@keyframes breathe { 50% { scale: 1.08; } }
+.e-seal.rest .wax { animation: breathe 2.2s ease-in-out infinite; }
+@keyframes breathe { 50% { scale: 1.07; } }
 
 /* the next step, named, in the same corner as "Open the invitation" */
 .step-btn {
@@ -120,21 +126,22 @@ a { color: inherit; }
 .step-btn.show { opacity: 1; pointer-events: auto; }
 .step-btn:hover { background: var(--deep); }
 
-/* the letter: a full screen of paper, scaled down to fit the envelope */
-.letter {
-  position: absolute; inset: 0; z-index: 2;
-  /* whiter paper inside the envelope, settling to the page's grey as it unfolds */
+/* the letter: a full screen of paper, folded once across the middle and scaled down to fit the envelope */
+.letter { position: absolute; inset: 0; z-index: 2; transform: var(--letter, none); opacity: var(--lv, 0); will-change: transform, opacity; }
+.half {
+  position: absolute; left: 0; right: 0; height: calc(50% + .5px); padding: 24px var(--m) 40px;
+  /* whiter paper inside the envelope, settling to the page's grey as it opens */
   background: color-mix(in srgb, #f7f7f7 calc((1 - var(--lg, 0)) * 100%), var(--bg));
-  padding: 24px var(--m) 40px; display: grid; grid-template-rows: auto 1fr auto;
-  transform: translateY(var(--ly)) scale(var(--ls)); visibility: var(--lv, hidden);
 }
-.letter > * { opacity: var(--lt, 0); }
-.letter > .lh-top, .letter > .lh-greet { opacity: var(--lh, 0); }
+.upper { top: 0; display: flex; flex-direction: column; justify-content: space-between; padding-bottom: clamp(10px, 3vh, 34px); }
+.lower { bottom: 0; display: flex; align-items: end; transform-origin: 50% 0; transform: perspective(1800px) rotateX(var(--fold, 0deg)); }
+.lower::after { content: ""; position: absolute; inset: 0; background: #4a3a3b; opacity: var(--ldim, 0); }
+.lh-statement { opacity: var(--lt, 0); }
 .lh-top { display: flex; justify-content: space-between; font-size: var(--step-small); font-weight: 500; }
 .lh-from { display: inline-flex; align-items: center; gap: 10px; }
 .lh-from img { width: 22px; height: auto; }
 .lh-greet {
-  align-self: center; font: 900 clamp(3.5rem, 11vw, 11rem)/.86 var(--display);
+  font: 900 clamp(3.5rem, 11vw, 11rem)/.86 var(--display);
   letter-spacing: -0.04em; text-transform: uppercase; text-wrap: balance;
 }
 .lh-statement { max-width: 36ch; font: 400 clamp(1.375rem, 1rem + 1.2vw, 2.25rem)/1.2 var(--text); }
@@ -142,7 +149,7 @@ a { color: inherit; }
 /* ---------- the letter continues ---------- */
 .letter-body { padding: 40px var(--m) 160px; }
 .lb-cols {
-  columns: 2; column-gap: 32px; text-align: justify; hyphens: auto;
+  columns: 2; column-gap: 32px; text-align: left;
   font: 400 clamp(1.25rem, 1rem + .7vw, 1.75rem)/1.22 var(--text); color: var(--muted);
 }
 .lb-cols b, .lb-cols .personal { color: var(--ink); font-weight: 500; }
@@ -175,7 +182,7 @@ mark.h1, .lb-cols a.h1 { background: var(--accent); color: var(--accent-ink); }
 .memory figcaption { position: absolute; }
 .memory .cap { margin-top: 10px; font-size: var(--step-small); color: var(--muted); }
 
-/* ---------- Why Klaipėda: the case, then the place, arriving in colour ---------- */
+/* ---------- Why Warsaw: the case, then the place, in colour ---------- */
 .why { background: var(--surface); padding: 140px var(--m); }
 .why h2 { font: 900 var(--step-head)/.9 var(--display); letter-spacing: -0.03em; text-transform: uppercase; }
 .why-lead { margin-top: 32px; max-width: 56ch; font: 400 clamp(1.375rem, 1rem + 1vw, 2rem)/1.2 var(--text); }
@@ -183,9 +190,9 @@ mark.h1, .lb-cols a.h1 { background: var(--accent); color: var(--accent-ink); }
 .why-cols b { color: var(--ink); font-weight: 500; }
 .wall { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 96px; }
 .cell { position: relative; aspect-ratio: 1; margin: 0; overflow: hidden; container-type: inline-size; }
-.cell img { width: 100%; height: 100%; object-fit: cover; transition: filter 1.4s var(--ease), transform 1.2s var(--ease); }
-.js .cell img { filter: grayscale(1); }
-.js .wall.in .cell img { filter: none; transition-delay: calc(var(--i, 0) * 90ms + .3s), 0s; }
+.cell img { width: 100%; height: 100%; object-fit: cover; transition: transform .8s var(--ease); }
+.cell.wide { grid-column: span 2; aspect-ratio: auto; }
+.cell.wide img { position: absolute; inset: 0; }
 .cell:hover img { transform: scale(1.04); }
 .cell figcaption {
   position: absolute; left: 10px; top: 10px; max-width: calc(100% - 20px);
@@ -234,8 +241,9 @@ mark.h1, .lb-cols a.h1 { background: var(--accent); color: var(--accent-ink); }
 @keyframes fade { to { opacity: 1; } }
 @keyframes stamp { from { opacity: 0; transform: scale(1.8) rotate(-12deg); } to { opacity: 1; transform: rotate(3deg); } }
 
-.js [data-reveal] > * { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease); transition-delay: calc(var(--i, 0) * 80ms); }
-.js [data-reveal].in > * { opacity: 1; transform: none; }
+/* below the letter, rows only fade in with a small rise: cheap to draw, and out of the way of reading */
+.js [data-reveal] { opacity: 0; transform: translateY(14px); transition: opacity .6s ease-out, transform .6s ease-out; }
+.js [data-reveal].in { opacity: 1; transform: none; }
 .js .lb-cols, .js .sign { opacity: 0; transform: translateY(24px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
 .js .lb-cols.in, .js .sign.in { opacity: 1; transform: none; }
 .js .sign { transition-delay: .1s; }
@@ -260,6 +268,7 @@ mark.h1, .lb-cols a.h1 { background: var(--accent); color: var(--accent-ink); }
   .why { padding: 96px var(--m); }
   .why-cols { grid-template-columns: 1fr; gap: 20px; margin-top: 48px; }
   .wall { grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 56px; }
+  .cell.wide { aspect-ratio: 2 / 1; }
   .cell figcaption { left: 6px; top: 6px; max-width: calc(100% - 12px); }
   .foot-legal { text-align: left; }
 }
@@ -268,7 +277,7 @@ mark.h1, .lb-cols a.h1 { background: var(--accent); color: var(--accent-ink); }
 @media (prefers-reduced-motion: reduce) {
   .js .ln-in { transform: none; opacity: 0; animation: fade .8s forwards; }
   .js .ef-stamp { animation: fade .6s .6s both; }
-  .js .lb-cols, .js .sign, .js [data-reveal] > * { transform: none; }
+  .js .lb-cols, .js .sign, .js [data-reveal] { transform: none; }
   .memory figure:hover img, .cell:hover img { transform: none; }
   .btn:hover, .reply:hover .reply-arrow { transform: none; }
 }
